@@ -1,0 +1,10 @@
+[package]
+name = "modweaver"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anyhow = "1.0.105"
+game-detector = "0.2.2"
+gpui = "0.2.2"
+gpui-kit = "0.12.0"
