@@ -1,8 +1,9 @@
+mod scanner;
+
 use gpui_kit::component::{
     WindowExt, button::{Button, ButtonVariants}, label::Label,
 };
 use gpui_kit::*;
-use game_scanner::{scan_games, GameScanner};
 
 struct MainMenu;
 
@@ -32,8 +33,16 @@ struct Games {
 }
 
 impl Games {
-    fn scan(&mut self, window: &mut Window, _: &mut Context<Self>) {
-        
+    async fn assemble_scan(&mut self) {
+        let amazon_scan = scanner::scan_amazon_games(sqlite_path, launcher_path).await.ok().unwrap_or_else(|_| Vec::new());
+        let epic_scan = scanner::scan_epic_games().await;
+        let final_scan = Vec::new();
+        final_scan.push(amazon_scan);
+        final_scan.push(epic_scan);
+        self.games.extend(final_scan);
+        for g in &self.games {
+            self.games.count += 1;
+        }
     }
 }
 
