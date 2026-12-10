@@ -1,9 +1,15 @@
 mod scanner;
+mod lib;
+
+#[cfg(windows)]
+use std::path::PathBuf;
 
 use gpui_kit::component::{
     WindowExt, button::{Button, ButtonVariants}, label::Label,
 };
 use gpui_kit::*;
+#[cfg(windows)]
+use winreg::enums::HKEY_CLASSES_ROOT;
 
 struct MainMenu;
 
@@ -27,6 +33,55 @@ struct GameData {
     launcher: String,
 }
 
+#[cfg(windows)]
+async fn find_epic_exe() -> Option<PathBuf> {
+    use winreg::{RegKey, enums::HKEY_LOCAL_MACHINE};
+    let hkcr = RegKey::predef(HKEY_CLASSES_ROOT);
+    if let Ok(key) = hkcr.open_subkey(r"com.epicgames.launcher\shell\open\command") {
+        if let Ok(cmd) = key.get_value::<String, _>("") {
+            let trimmed = cmd.trim_start();
+            let exe = if let Some(rest) = trimmed.strip_prefix('"') {
+                rest.split('"').next().unwrap_or("").to_string()
+            } else {
+                trimmed.split_whitespace().next().unwrap_or("").to_string()
+            };
+            let path = PathBuf::from(exe);
+            if path.exists() {
+                return Some(path);
+            }
+        }
+    }
+    [
+        r"C:\Program Files (x86)\Epic Games\Launcher\Portal\Binaries\Win64\EpicGamesLauncher.exe",
+        r"C:\Program Files\Epic Games\Launcher\Portal\Binaries\Win64\EpicGamesLauncher.exe",
+    ]
+    .into_iter()
+    .map(PathBuf::from)
+    .find(|p| p.exists())
+}
+
+#[cfg(windows)]
+async fn find_epic_manifests_dir() -> Option<PathBuf> {
+    use winreg::{RegKey, enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE}};
+    let candidates = [
+        (HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Epic Games\EpicGamesLauncher"),
+        (HKEY_CURRENT_USER, r"Software\Epic Games\EpicGamesLauncher"),
+    ];
+    for (h, s) in candidates {
+        if let Ok(k) = RegKey::predef(h).open_subkey(s) {
+            if let Ok(d) = k.get_value::<String, _>("AppDataPath") {
+                let manifests = PathBuf::from(d).join("Manifests");
+                if manifests.exists() {
+                    return Some(manifests);
+                }
+            }
+        }
+    }
+    let program_data = std::env::var("PROGRAMDATA").unwrap_or_else(|_| r"C:\ProgramData".into());
+    let fallback = PathBuf::from(program_data).join(r"Epic\EpicGamesLauncher\Data\Manifests");
+    fallback.exists().then_some(fallback)
+}
+
 struct Games {
     games: Vec<GameData>,
     count: usize,
@@ -34,14 +89,19 @@ struct Games {
 
 impl Games {
     async fn assemble_scan(&mut self) {
-        let amazon_scan = scanner::scan_amazon_games(sqlite_path, launcher_path).await.ok().unwrap_or_else(|_| Vec::new());
-        let epic_scan = scanner::scan_epic_games().await;
-        let final_scan = Vec::new();
-        final_scan.push(amazon_scan);
-        final_scan.push(epic_scan);
+        let epic_games_launcher = find_epic_exe().await.map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
+//        let amazon_scan = scanner::scan_amazon_games(sqlite_path, launcher_path).await.ok().unwrap_or_default();
+        let epic_scan = scanner::scan_epic_games(&epic_games_launcher).await;
+        let mut final_scan = Vec::new();
+/*        for a in amazon_scan {
+            final_scan.push(a);
+        } */
+        for e in epic_scan {
+            final_scan.push(e);
+        }
         self.games.extend(final_scan);
         for g in &self.games {
-            self.games.count += 1;
+            self.count += 1;
         }
     }
 }
