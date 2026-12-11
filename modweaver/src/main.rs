@@ -1,5 +1,5 @@
 mod scanner;
-mod lib;
+mod misc;
 
 #[cfg(windows)]
 use std::path::PathBuf;
@@ -8,12 +8,12 @@ use gpui_kit::component::{
     WindowExt, button::{Button, ButtonVariants}, label::Label,
 };
 use gpui_kit::*;
+use misc::{Notif, notify};
+
 #[cfg(windows)]
 use winreg::enums::HKEY_CLASSES_ROOT;
 
 struct MainMenu;
-
-struct Notifications;
 
 struct Log {
     msg: String,
@@ -35,7 +35,7 @@ struct GameData {
 
 #[cfg(windows)]
 async fn find_epic_exe() -> Option<PathBuf> {
-    use winreg::{RegKey, enums::HKEY_LOCAL_MACHINE};
+    use winreg::RegKey;
     let hkcr = RegKey::predef(HKEY_CLASSES_ROOT);
     if let Ok(key) = hkcr.open_subkey(r"com.epicgames.launcher\shell\open\command") {
         if let Ok(cmd) = key.get_value::<String, _>("") {
@@ -100,9 +100,7 @@ impl Games {
             final_scan.push(e);
         }
         self.games.extend(final_scan);
-        for g in &self.games {
-            self.count += 1;
-        }
+        self.count = self.games.len();
     }
 }
 
@@ -120,7 +118,7 @@ impl Render for MainMenu {
                 Button::new("hello")
                     .primary()
                     .label("Click me")
-                    .on_click(|_, _, _| println!("Clicked!")),
+                    .on_click(|_, _, _| notify(Notif::Success("Clicked".to_string()))),
             )
     }
 }
@@ -130,10 +128,21 @@ fn main() {
         .with_assets(assets::Assets)
         .run(|cx| {
             init(cx);
-
-            open_window(WindowOptions::default(), cx, |_, cx| {
+            let (window_handle, _) = open_window(WindowOptions::default(), cx, |_, cx| {
                 cx.new(|_| MainMenu)
             })
             .expect("Failed to open window");
+            if let Some(mut rx) = misc::take_rx() {
+                cx.spawn(async move |cx| {
+                    while let Some(notif) = rx.recv().await {
+                        let res = cx.update_window(window_handle, |_, window, cx| {
+                            window.push_notification(notif, cx);
+                        });
+                        if res.is_err() {
+                            break;
+                        }
+                    }
+                }).detach();
+            }
         });
 }

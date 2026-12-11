@@ -28,6 +28,8 @@ pub async fn scan_epic_games(epic_games_launcher: &str) -> Vec<GameData> {
         item_dir = PathBuf::from(format!("{}/.local/share/Steam/steamapps/compatdata/{}/pfx/drive_c/ProgramData/Epic/EpicGamesLauncher/Data/Manifests/", &home, epic_games_launcher));
         dat_file_path = PathBuf::from(format!("{}/.local/share/Steam/steamapps/compatdata/{}/pfx/drive_c/ProgramData/Epic/UnrealEngineLauncher/LauncherInstalled.dat", &home, epic_games_launcher));
         exe_template = PathBuf::from(format!("\"{}/.local/share/Steam/steamapps/compatdata/{}/pfx/drive_c/Program Files/Epic Games/Launcher/Portal/Binaries/Win64/EpicGamesLauncher.exe\"", &home, epic_games_launcher));
+        start_dir_template = PathBuf::from(format!("\"{}/.local/share/Steam/steamapps/compatdata/{}/pfx/drive_c/Program Files/Epic Games/Launcher/Portal/Binaries/Win64/\"", &home, epic_games_launcher));
+        start_args_template = PathBuf::from(format!("STEAM_COMPAT_DATA_PATH=\"{}/.local/share/Steam/steamapps/compatdata/{}/\" %command% -'com.epicgames.launcher://apps/{{app_name}}?action=launch&silent=true'", &home, epic_games_launcher));
     }
     if dat_file_path.exists() && item_dir.exists() {
         let dat_raw = std::fs::read_to_string(&dat_file_path).expect("Failed to read dat file.");
