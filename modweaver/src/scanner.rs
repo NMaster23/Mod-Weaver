@@ -11,26 +11,11 @@ const EPIC_START_ARGS_TEMPLATE: &str = "-'com.epicgames.launcher://apps/{app_nam
 
 pub async fn scan_epic_games(epic_games_launcher: &str) -> Vec<GameData> {
     let mut games = Vec::new();
-    let mut item_dir;
-    let mut dat_file_path;
-    let mut exe_template;
-    let mut start_dir_template;
-    let mut start_args_template;
-    if cfg!(windows) {
-        item_dir = PathBuf::from(EPIC_ITEM_DIR);
-        dat_file_path = PathBuf::from(EPIC_DAT_PATH);
-        exe_template = PathBuf::from(EPIC_EXE_TEMPLATE);
-        start_dir_template = PathBuf::from(EPIC_START_DIR_TEMPLATE);
-        start_args_template = PathBuf::from(EPIC_START_ARGS_TEMPLATE);
-    } else {
-        let base = dirs::home_dir().expect("Failed to get home dir");
-        let home = base.to_str().expect("Error unwrapping home string");
-        item_dir = PathBuf::from(format!("{}/.local/share/Steam/steamapps/compatdata/{}/pfx/drive_c/ProgramData/Epic/EpicGamesLauncher/Data/Manifests/", &home, epic_games_launcher));
-        dat_file_path = PathBuf::from(format!("{}/.local/share/Steam/steamapps/compatdata/{}/pfx/drive_c/ProgramData/Epic/UnrealEngineLauncher/LauncherInstalled.dat", &home, epic_games_launcher));
-        exe_template = PathBuf::from(format!("\"{}/.local/share/Steam/steamapps/compatdata/{}/pfx/drive_c/Program Files/Epic Games/Launcher/Portal/Binaries/Win64/EpicGamesLauncher.exe\"", &home, epic_games_launcher));
-        start_dir_template = PathBuf::from(format!("\"{}/.local/share/Steam/steamapps/compatdata/{}/pfx/drive_c/Program Files/Epic Games/Launcher/Portal/Binaries/Win64/\"", &home, epic_games_launcher));
-        start_args_template = PathBuf::from(format!("STEAM_COMPAT_DATA_PATH=\"{}/.local/share/Steam/steamapps/compatdata/{}/\" %command% -'com.epicgames.launcher://apps/{{app_name}}?action=launch&silent=true'", &home, epic_games_launcher));
-    }
+    let mut item_dir = PathBuf::from(EPIC_ITEM_DIR);
+    let mut dat_file_path = PathBuf::from(EPIC_DAT_PATH);
+    let mut exe_template = PathBuf::from(EPIC_EXE_TEMPLATE);
+    let mut start_dir_template = PathBuf::from(EPIC_START_DIR_TEMPLATE);
+    let mut start_args_template = PathBuf::from(EPIC_START_ARGS_TEMPLATE);
     if dat_file_path.exists() && item_dir.exists() {
         let dat_raw = std::fs::read_to_string(&dat_file_path).expect("Failed to read dat file.");
         let dat_data: serde_json::Value = serde_json::from_str(&dat_raw).expect("Failed to parse .dat");

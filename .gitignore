@@ -1,3 +1,4 @@
 AI-Updates.md
 /modweaver/target
 /mw-installer/target
+*.lock

@@ -1,17 +1,17 @@
 mod scanner;
 mod misc;
 
-#[cfg(windows)]
 use std::path::PathBuf;
-
+use app_dirs2::AppInfo;
 use gpui_kit::component::{
-    WindowExt, button::{Button, ButtonVariants}, label::Label,
+    Theme, ThemeMode, WindowExt, button::{Button, ButtonVariants}, label::Label,
 };
 use gpui_kit::*;
 use misc::{Notif, notify};
-
-#[cfg(windows)]
+use winreg::{RegKey, enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE}};
 use winreg::enums::HKEY_CLASSES_ROOT;
+
+pub const APP_INFO: AppInfo = AppInfo{name: "Mod-Weaver", author: "NMCreator"};
 
 struct MainMenu;
 
@@ -33,7 +33,6 @@ struct GameData {
     launcher: String,
 }
 
-#[cfg(windows)]
 async fn find_epic_exe() -> Option<PathBuf> {
     use winreg::RegKey;
     let hkcr = RegKey::predef(HKEY_CLASSES_ROOT);
@@ -60,9 +59,7 @@ async fn find_epic_exe() -> Option<PathBuf> {
     .find(|p| p.exists())
 }
 
-#[cfg(windows)]
 async fn find_epic_manifests_dir() -> Option<PathBuf> {
-    use winreg::{RegKey, enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE}};
     let candidates = [
         (HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Epic Games\EpicGamesLauncher"),
         (HKEY_CURRENT_USER, r"Software\Epic Games\EpicGamesLauncher"),
@@ -128,6 +125,7 @@ fn main() {
         .with_assets(assets::Assets)
         .run(|cx| {
             init(cx);
+            Theme::change(ThemeMode::Dark, None, cx);
             let (window_handle, _) = open_window(WindowOptions::default(), cx, |_, cx| {
                 cx.new(|_| MainMenu)
             })
