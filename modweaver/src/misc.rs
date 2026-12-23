@@ -1,8 +1,10 @@
-use std::{fs, sync::{LazyLock, Mutex}};
+use std::{fs::{self, File}, io::Read, path::PathBuf, sync::{LazyLock, Mutex}};
 
 use app_dirs2::{AppDataType, get_app_root};
+use goblin::{Object, error};
 use gpui_kit::{App, SharedString, component::notification::Notification};
 use tokio::sync::{mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel}};
+use turso::core::alloc::Vec;
 
 use crate::APP_INFO;
 
@@ -63,4 +65,31 @@ pub async fn load_theme(cx: &mut App) -> Result<(), Box<dyn std::error::Error>> 
         }
     };
     Ok(())
+}
+
+pub struct GameInfo {
+    exe_path: &PathBuf,
+    arch: goblin::pe::header::CoffHeader,
+    graphics_api: String
+}
+
+pub async fn determine_gameinfo_exe(file_path: &PathBuf) -> Result<u16, goblin::error::Error> {
+    let buffer = fs::read(file_path)?;
+    match Object::parse(&buffer)? {
+        Object::PE(pe) => {
+            let arch = pe.header.coff_header.machine;
+            return Ok(arch);
+        }
+        _ => {
+            println!("Unsupported application architecture. Try to find one supporting this os.");
+            return Ok(0)
+        }
+    }
+}
+
+pub async fn determine_compatible_mods(file_path: PathBuf) {
+    let game = GameInfo {
+        exe_path: &file_path,
+        arch: determine_compatible_mods(&file_path)
+    }
 }
